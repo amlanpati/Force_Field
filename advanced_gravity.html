@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0; background:#000; overflow:hidden">
+  <canvas id="c"></canvas>
+  <div id="ui" style="position:fixed; top:20px; left:20px; color:white; font-family:monospace; pointer-events:none; font-size:1.2rem;">
+    MODE: <span id="mode">ATTRACTION</span><br>
+    <small style="opacity:0.7">CLICK TO REVERSE PHYSICS</small>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const modeEl = document.getElementById('mode');
+    
+    let w, h, particles;
+    let mouse = { x: -1000, y: -1000 }; // Start off-screen
+    let isRepelling = false;
+
+    function init() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+      particles = [];
+      for (let i = 0; i < 1500; i++) {
+        particles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: 0, vy: 0,
+          px: 0, py: 0 // Previous position for lines
+        });
+      }
+    }
+
+    window.onmousemove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+    window.onmousedown = () => { 
+      isRepelling = !isRepelling;
+      modeEl.innerText = isRepelling ? "REPULSION" : "ATTRACTION";
+      modeEl.style.color = isRepelling ? "#ff4500" : "#00f2ff";
+    };
+
+    function animate() {
+      // Trail effect
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+      ctx.fillRect(0, 0, w, h);
+
+      particles.forEach(p => {
+        p.px = p.x;
+        p.py = p.y;
+
+        let dx = mouse.x - p.x;
+        let dy = mouse.y - p.y;
+        let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+
+        // 1. DIRECTIONAL VECTOR (Normalization)
+        let ux = dx / dist;
+        let uy = dy / dist;
+
+        // 2. INTERACTION PHYSICS
+        if (dist < 500) {
+          // Force is stronger when closer (Inverse square-ish)
+          let force = (500 - dist) / 500;
+          let pull = isRepelling ? -1.2 : 0.8;
+          
+          p.vx += ux * force * pull;
+          p.vy += uy * force * pull;
+        }
+
+        // 3. FRICTION & MOMENTUM
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.x += p.vx;
+        p.y += p.vy;
+
+        // 4. DYNAMIC COLOR (Based on velocity)
+        let speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+        let hue = isRepelling ? 10 + speed * 10 : 180 + speed * 10;
+        ctx.strokeStyle = `hsl(${hue}, 100%, 60%)`;
+        
+        ctx.beginPath();
+        ctx.lineWidth = Math.min(speed, 2);
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+
+        // 5. EDGE HANDLING
+        if (p.x < 0) p.x = w; if (p.x > w) p.x = 0;
+        if (p.y < 0) p.y = h; if (p.y > h) p.y = 0;
+      });
+
+      requestAnimationFrame(animate);
+    }
+
+    window.onresize = init;
+    init();
+    animate();
+  </script>
+</body>
+</html>
